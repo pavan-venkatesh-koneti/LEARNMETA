@@ -1,0 +1,47 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Dashboard | LearnMate AI{% endblock %}
+{% block content %}
+<header class="dashboard-header">
+    <div>
+        <p class="eyebrow">YOUR LEARNING OVERVIEW</p>
+        <h1>Welcome back, {{ user.username }}</h1>
+        <p class="muted">Here is a snapshot of your activity.</p>
+    </div>
+</header>
+
+<section class="stat-grid" aria-label="Learning statistics">
+    <article class="stat-card"><span>Documents</span><strong>{{ document_count }}</strong></article>
+    <article class="stat-card"><span>Questions asked</span><strong>{{ question_count }}</strong></article>
+    <article class="stat-card"><span>Quizzes completed</span><strong>{{ quiz_count }}</strong></article>
+    <article class="stat-card"><span>Average quiz score</span>
+        <strong>{% if average_score != None %}{{ average_score|floatformat:1 }}%{% else %}—{% endif %}</strong>
+    </article>
+</section>
+
+<section class="dashboard-columns">
+    <article class="panel">
+        <div class="panel-heading"><h2>Recent documents</h2><a href="{% url 'materials:document_list' %}">View all</a></div>
+        {% for document in recent_documents %}
+            <div class="activity-row"><span>{{ document.title }}</span><time>{{ document.uploaded_at|date:"M j, Y" }}</time></div>
+        {% empty %}
+            <p class="empty-state">No documents uploaded yet.</p>
+        {% endfor %}
+    </article>
+    <article class="panel">
+        <div class="panel-heading"><h2>Recent conversations</h2><a href="{% url 'assistant:conversation_list' %}">View all</a></div>
+        {% for conversation in recent_conversations %}
+            <div class="activity-row"><a href="{% url 'assistant:conversation_detail' conversation.pk %}">{{ conversation.title }}</a><time>{{ conversation.updated_at|date:"M j, Y" }}</time></div>
+        {% empty %}
+            <p class="empty-state">No conversations yet.</p>
+        {% endfor %}
+    </article>
+    <article class="panel">
+        <div class="panel-heading"><h2>Recent quiz attempts</h2><a href="{% url 'quizzes:history' %}">View all</a></div>
+        {% for attempt in recent_attempts %}
+            <div class="activity-row"><a href="{% url 'quizzes:attempt_result' attempt.pk %}">{{ attempt.title }}</a><strong>{{ attempt.percentage|floatformat:0 }}%</strong></div>
+        {% empty %}
+            <p class="empty-state">No quiz attempts yet.</p>
+        {% endfor %}
+    </article>
+</section>
+{% endblock %}

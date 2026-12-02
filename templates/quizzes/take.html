@@ -1,0 +1,23 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}{{ quiz.title }} | LearnMate AI{% endblock %}
+{% block content %}
+<header class="dashboard-header">
+    <div><p class="eyebrow">{{ quiz.get_difficulty_display|upper }} QUIZ</p><h1>{{ quiz.title }}</h1><p class="muted">From {{ quiz.document.title }}</p></div>
+</header>
+{% if messages %}{% for message in messages %}<p class="form-alert">{{ message }}</p>{% endfor %}{% endif %}
+<form method="post" class="quiz-questions">
+    {% csrf_token %}
+    {% for question in questions %}
+        <fieldset class="panel question-card">
+            <legend>{{ forloop.counter }}. {{ question.question_text }}</legend>
+            {% for option in question.options %}
+                <label class="answer-option">
+                    <input type="radio" name="question_{{ question.pk }}" value="{{ forloop.counter0 }}">
+                    {{ option }}
+                </label>
+            {% endfor %}
+        </fieldset>
+    {% endfor %}
+    <button type="submit">Submit answers</button>
+</form>
+{% endblock %}

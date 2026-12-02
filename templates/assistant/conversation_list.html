@@ -1,0 +1,16 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Study Assistant | LearnMate AI{% endblock %}
+{% block content %}
+<header class="dashboard-header">
+    <div><p class="eyebrow">STUDY ASSISTANT</p><h1>Your conversations</h1><p class="muted">Conversation history is saved to your account.</p></div>
+    <form method="post">{% csrf_token %}<button type="submit">New conversation</button></form>
+</header>
+<section class="panel">
+    {% for conversation in conversations %}
+        <div class="activity-row"><a href="{% url 'assistant:conversation_detail' conversation.pk %}">{{ conversation.title }}</a><time>{{ conversation.updated_at|date:"M j, Y" }}</time></div>
+    {% empty %}
+        <p class="empty-state">No conversations yet. Create one to begin.</p>
+    {% endfor %}
+</section>
+<p class="notice">Answers are based on text extracted from your uploaded PDFs and include source pages when available.</p>
+{% endblock %}

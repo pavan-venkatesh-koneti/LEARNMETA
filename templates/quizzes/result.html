@@ -1,0 +1,18 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Quiz Result | LearnMate AI{% endblock %}
+{% block content %}
+<header class="dashboard-header">
+    <div><p class="eyebrow">QUIZ COMPLETE</p><h1>{{ attempt.title }}</h1><p class="muted">Score: {{ attempt.score }} / {{ attempt.total_questions }} ({{ attempt.percentage|floatformat:1 }}%)</p></div>
+</header>
+<section class="quiz-questions">
+    {% for item in results %}
+        <article class="panel question-card">
+            <h2>{{ forloop.counter }}. {{ item.question.question_text }}</h2>
+            <p>Your answer: {{ item.selected_text|default:"No answer" }}</p>
+            <p>Correct answer: {{ item.correct_text }}</p>
+            <p class="muted">{{ item.question.explanation }}</p>
+        </article>
+    {% endfor %}
+</section>
+<a class="primary-button" href="{% url 'quizzes:history' %}">Back to quiz history</a>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}My Documents | LearnMate AI{% endblock %}
+{% block content %}
+<header class="dashboard-header"><div><p class="eyebrow">STUDY MATERIALS</p><h1>My documents</h1><p class="muted">Upload and manage your PDF files.</p></div></header>
+<section class="panel upload-panel">
+    <h2>Upload a PDF</h2>
+    <form method="post" enctype="multipart/form-data" class="upload-form">
+        {% csrf_token %}
+        {{ form.file }}
+        {% for error in form.file.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        <button type="submit">Upload PDF</button>
+    </form>
+</section>
+<section class="panel">
+    <h2>Uploaded documents</h2>
+    {% for document in documents %}
+        <div class="activity-row">
+            <span>{{ document.title }} <small>({{ document.processing_status }})</small></span>
+            <div class="row-actions">
+                <a href="{% url 'materials:download_document' document.pk %}">Open</a>
+                <form method="post" action="{% url 'materials:delete_document' document.pk %}">
+                    {% csrf_token %}<button class="text-button" type="submit">Delete</button>
+                </form>
+            </div>
+        </div>
+    {% empty %}
+        <p class="empty-state">You have not uploaded any PDFs yet.</p>
+    {% endfor %}
+</section>
+{% endblock %}

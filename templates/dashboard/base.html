@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LearnMate AI{% endblock %}</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="dashboard-page">
+    <aside class="sidebar">
+        <a class="sidebar-brand" href="{% url 'home' %}">LearnMate <span>AI</span></a>
+        <nav class="sidebar-nav" aria-label="Student navigation">
+            <a href="{% url 'accounts:dashboard' %}">Dashboard</a>
+            <a href="{% url 'materials:document_list' %}">My Documents</a>
+            <a href="{% url 'assistant:conversation_list' %}">AI Study Assistant</a>
+            <a href="{% url 'quizzes:generate' %}">Generate Quiz</a>
+            <a href="{% url 'quizzes:history' %}">Quiz History</a>
+            <a href="{% url 'accounts:profile' %}">Profile</a>
+            <a href="{% url 'home' %}">Home</a>
+            <form method="post" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}
+                <button class="sidebar-logout" type="submit">Logout</button>
+            </form>
+        </nav>
+    </aside>
+    <main class="dashboard-main">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

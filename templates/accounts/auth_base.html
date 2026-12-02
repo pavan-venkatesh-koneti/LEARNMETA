@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}LearnMate AI{% endblock %}</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="auth-page">
+    <main class="auth-shell">
+        <section class="auth-brand">
+            <a class="brand" href="{% url 'home' %}">LearnMate <span>AI</span></a>
+            <h1>Learn smarter with your own study assistant.</h1>
+            <p>Organize materials, ask focused questions, and track your learning.</p>
+        </section>
+        <section class="auth-card">
+            {% block content %}{% endblock %}
+        </section>
+    </main>
+</body>
+</html>

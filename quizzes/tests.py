@@ -1,0 +1,116 @@
+from django.test import TestCase
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from materials.models import Document
+
+from .models import Quiz, QuizAttempt, QuizQuestion
+
+
+class QuizIntegrationTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='quizstudent',
+            password='Strong-Test-Password-2026',
+        )
+        self.other_user = get_user_model().objects.create_user(
+            username='otherstudent',
+            password='Strong-Test-Password-2026',
+        )
+        self.document = Document.objects.create(
+            user=self.user,
+            title='Biology.pdf',
+            file='pdfs/biology.pdf',
+        )
+        self.client.force_login(self.user)
+
+    @patch('quizzes.views.GeminiService')
+    @patch('quizzes.views.retrieve_relevant_chunks')
+    def test_generate_save_take_and_grade_quiz(self, retrieve, service_class):
+        retrieve.return_value = [SimpleNamespace(
+            document_name='Biology.pdf',
+            page_number=1,
+            text='Cells are the basic units of life.',
+            score=2,
+        )]
+        service_class.return_value.generate_quiz.return_value = {
+            'title': 'Cell Biology',
+            'questions': [
+                {
+                    'question': 'What is the basic unit of life?',
+                    'options': ['Cell', 'Atom', 'Organ', 'Tissue'],
+                    'correct_answer': 0,
+                    'explanation': 'Cells are the basic units of life.',
+                },
+                {
+                    'question': 'Which is smaller?',
+                    'options': ['Organ', 'Cell', 'Organism', 'System'],
+                    'correct_answer': 1,
+                    'explanation': 'A cell is smaller than an organ.',
+                },
+            ],
+        }
+
+        generated = self.client.post(reverse('quizzes:generate'), {
+            'document': self.document.pk,
+            'topic': 'Cells',
+            'difficulty': 'easy',
+            'question_count': 2,
+        })
+
+        quiz = Quiz.objects.get(user=self.user)
+        self.assertRedirects(generated, reverse('quizzes:take', args=[quiz.pk]))
+        self.assertEqual(quiz.questions.count(), 2)
+        self.assertEqual(retrieve.call_args.kwargs['documents'], [self.document])
+
+        result = self.client.post(reverse('quizzes:take', args=[quiz.pk]), {
+            f'question_{quiz.questions.all()[0].pk}': '0',
+            f'question_{quiz.questions.all()[1].pk}': '3',
+        })
+        attempt = QuizAttempt.objects.get(user=self.user, quiz=quiz)
+        self.assertEqual(attempt.score, 1)
+        self.assertEqual(attempt.total_questions, 2)
+        self.assertEqual(attempt.percentage, 50)
+        self.assertRedirects(
+            result,
+            reverse('quizzes:attempt_result', args=[attempt.pk]),
+        )
+        self.assertEqual(result.status_code, 302)
+        self.assertEqual(self.client.get(result.url).status_code, 200)
+
+    def test_users_cannot_open_another_users_quiz(self):
+        quiz = Quiz.objects.create(
+            user=self.user,
+            document=self.document,
+            title='Cell Biology',
+            topic='Cells',
+            difficulty=Quiz.Difficulty.EASY,
+            total_questions=1,
+        )
+        QuizQuestion.objects.create(
+            quiz=quiz,
+            question_text='Question?',
+            options=['A', 'B', 'C', 'D'],
+            correct_answer=0,
+            explanation='Reason.',
+        )
+        self.client.force_login(self.other_user)
+
+        response = self.client.get(reverse('quizzes:take', args=[quiz.pk]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_generation_form_only_offers_users_own_pdfs(self):
+        Document.objects.create(
+            user=self.other_user,
+            title='Private.pdf',
+            file='pdfs/private.pdf',
+        )
+
+        response = self.client.get(reverse('quizzes:generate'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Biology.pdf')
+        self.assertNotContains(response, 'Private.pdf')

@@ -1,0 +1,31 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Generate Quiz | LearnMate AI{% endblock %}
+{% block content %}
+<header class="dashboard-header">
+    <div><p class="eyebrow">PRACTICE</p><h1>Generate a quiz</h1></div>
+</header>
+
+{% if messages %}
+    {% for message in messages %}<p class="form-alert">{{ message }}</p>{% endfor %}
+{% endif %}
+
+<section class="panel quiz-form-panel">
+    <p class="muted">Questions are generated from the selected PDF. Your score is calculated and saved when you submit the quiz.</p>
+    {% if not has_documents %}
+        <p class="empty-state">Upload a PDF before creating a quiz.</p>
+        <a href="{% url 'materials:document_list' %}">Go to my documents</a>
+    {% endif %}
+    <form method="post" class="quiz-form">
+        {% csrf_token %}
+        {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </div>
+        {% endfor %}
+        {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
+        <button type="submit" {% if not has_documents %}disabled{% endif %}>Generate quiz</button>
+    </form>
+</section>
+{% endblock %}

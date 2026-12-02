@@ -1,0 +1,22 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Quiz History | LearnMate AI{% endblock %}
+{% block content %}
+<header class="dashboard-header"><div><p class="eyebrow">YOUR PROGRESS</p><h1>Quiz history</h1><p class="muted">Scores below come from your saved quiz attempts.</p></div></header>
+<section class="panel">
+    {% for attempt in attempts %}
+        <div class="activity-row">
+            <span>
+                {% if attempt.quiz %}
+                    <a href="{% url 'quizzes:attempt_result' attempt.pk %}">{{ attempt.title }}</a>
+                {% else %}
+                    {{ attempt.title }}
+                {% endif %}
+                <small>{{ attempt.completed_at|date:"M j, Y" }}</small>
+            </span>
+            <strong>{{ attempt.score }}/{{ attempt.total_questions }} ({{ attempt.percentage|floatformat:1 }}%)</strong>
+        </div>
+    {% empty %}
+        <p class="empty-state">No quiz attempts have been recorded.</p>
+    {% endfor %}
+</section>
+{% endblock %}

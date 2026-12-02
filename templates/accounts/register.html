@@ -1,0 +1,30 @@
+{% extends 'accounts/auth_base.html' %}
+{% block title %}Create Account | LearnMate AI{% endblock %}
+{% block content %}
+    <h2>Create your account</h2>
+    <p class="auth-subtitle">Start building a smarter study workflow.</p>
+
+    <form method="post" class="auth-form" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}
+                    <span class="field-error">{{ error }}</span>
+                {% endfor %}
+                {% if field.help_text %}
+                    <small>{{ field.help_text|safe }}</small>
+                {% endif %}
+            </div>
+        {% endfor %}
+        {% if form.non_field_errors %}
+            <div class="form-alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <button class="auth-submit" type="submit">Create Account</button>
+    </form>
+
+    <p class="auth-switch">Already have an account?
+        <a href="{% url 'accounts:login' %}">Sign in</a>
+    </p>
+{% endblock %}

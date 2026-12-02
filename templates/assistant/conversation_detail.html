@@ -1,0 +1,45 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}{{ conversation.title }} | LearnMate AI{% endblock %}
+{% block content %}
+<header class="dashboard-header">
+    <div>
+        <p class="eyebrow">STUDY ASSISTANT</p>
+        <h1>{{ conversation.title }}</h1>
+        <a href="{% url 'assistant:conversation_list' %}">Back to conversations</a>
+    </div>
+</header>
+
+{% if messages %}
+    {% for message in messages %}
+        <p class="form-alert">{{ message }}</p>
+    {% endfor %}
+{% endif %}
+
+<section class="panel">
+    {% for message in chat_messages %}
+        <div class="message-row">
+            <strong>{{ message.get_role_display }}</strong>
+            <p>{{ message.content|linebreaksbr }}</p>
+            {% if message.sources %}
+                <p class="message-sources">Sources:
+                    {% for source in message.sources %}
+                        {{ source.document }}, page {{ source.page }}{% if not forloop.last %}; {% endif %}
+                    {% endfor %}
+                </p>
+            {% endif %}
+            <time>{{ message.created_at|date:"M j, Y H:i" }}</time>
+        </div>
+    {% empty %}
+        <p class="empty-state">Ask a question based on your uploaded PDFs.</p>
+    {% endfor %}
+</section>
+
+<section class="panel chat-composer">
+    <form method="post">
+        {% csrf_token %}
+        {{ form.question }}
+        {% for error in form.question.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        <button type="submit">Ask LearnMate</button>
+    </form>
+</section>
+{% endblock %}
