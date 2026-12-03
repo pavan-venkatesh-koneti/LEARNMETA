@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from materials.models import Document
 
+from .forms import QuizGenerationForm
 from .models import Quiz, QuizAttempt, QuizQuestion
 
 
@@ -25,6 +26,21 @@ class QuizIntegrationTests(TestCase):
             file='pdfs/biology.pdf',
         )
         self.client.force_login(self.user)
+
+    def test_generation_form_accepts_large_question_counts_without_a_fixed_maximum(self):
+        for question_count in (10, 20, 50, 100, 125):
+            with self.subTest(question_count=question_count):
+                form = QuizGenerationForm({
+                    'document': self.document.pk,
+                    'topic': 'Cells',
+                    'difficulty': 'easy',
+                    'question_count': question_count,
+                }, user=self.user)
+
+                self.assertTrue(form.is_valid(), form.errors.as_text())
+        self.assertIsNone(QuizGenerationForm(
+            user=self.user,
+        ).fields['question_count'].max_value)
 
     @patch('quizzes.views.GeminiService')
     @patch('quizzes.views.retrieve_relevant_chunks')
@@ -147,3 +163,74 @@ class QuizIntegrationTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertContains(response, 'Select an answer for every question.', status_code=400)
         self.assertEqual(response.context['submitted_answers'], {str(q1.pk): 0})
+
+    @patch('quizzes.views.GeminiService')
+    @patch('quizzes.views.retrieve_relevant_chunks')
+    def test_100_question_quiz_renders_scores_and_reviews_every_question(
+        self,
+        retrieve,
+        service_class,
+    ):
+        retrieve.return_value = [SimpleNamespace(
+            document_name='Biology.pdf',
+            page_number=1,
+            text='The source describes 100 separate concepts.',
+            score=1,
+        )]
+        generated_questions = [
+            {
+                'question': f'Generated question {number}?',
+                'options': [
+                    f'Correct answer {number}',
+                    f'Wrong answer A {number}',
+                    f'Wrong answer B {number}',
+                    f'Wrong answer C {number}',
+                ],
+                'correct_answer': 0,
+                'explanation': f'The source supports concept {number}.',
+            }
+            for number in range(1, 101)
+        ]
+        service_class.return_value.generate_quiz.return_value = {
+            'title': '100 concepts',
+            'questions': generated_questions,
+        }
+
+        generated = self.client.post(reverse('quizzes:generate'), {
+            'document': self.document.pk,
+            'topic': 'Cells',
+            'difficulty': 'easy',
+            'question_count': 100,
+        })
+
+        quiz = Quiz.objects.get(user=self.user)
+        self.assertRedirects(generated, reverse('quizzes:take', args=[quiz.pk]))
+        self.assertEqual(quiz.total_questions, 100)
+        self.assertEqual(quiz.questions.count(), 100)
+
+        take_response = self.client.get(reverse('quizzes:take', args=[quiz.pk]))
+        self.assertContains(take_response, '0 of 100 answered')
+        self.assertContains(take_response, '100. Generated question 100?')
+
+        answers = {
+            f'question_{question.pk}': '0'
+            for question in quiz.questions.all()
+        }
+        submission = self.client.post(
+            reverse('quizzes:take', args=[quiz.pk]),
+            answers,
+        )
+        attempt = QuizAttempt.objects.get(user=self.user, quiz=quiz)
+        self.assertRedirects(
+            submission,
+            reverse('quizzes:attempt_result', args=[attempt.pk]),
+        )
+        self.assertEqual(attempt.score, 100)
+        self.assertEqual(attempt.total_questions, 100)
+
+        result_response = self.client.get(
+            reverse('quizzes:attempt_result', args=[attempt.pk]),
+        )
+        self.assertEqual(len(result_response.context['results']), 100)
+        self.assertContains(result_response, 'Score: 100 / 100')
+        self.assertContains(result_response, 'Generated question 100?')

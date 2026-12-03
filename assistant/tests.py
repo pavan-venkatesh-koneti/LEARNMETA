@@ -1,4 +1,5 @@
 from io import BytesIO
+import json
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -111,6 +112,8 @@ class FakeModels:
     def embed_content(self, **kwargs):
         self.embedding_request = kwargs
         self.embedding_calls += 1
+        if self.error:
+            raise self.error
         dimension = kwargs['config'].output_dimensionality
         return SimpleNamespace(
             embeddings=[
@@ -184,7 +187,7 @@ class GeminiServiceTests(TestCase):
         service = GeminiService(
             api_key='test-key',
             model='test-model',
-            embedding_model='test-embedding-model',
+            embedding_model='gemini-embedding-001',
             embedding_dimensions=3,
             client=SimpleNamespace(models=models),
         )
@@ -196,7 +199,10 @@ class GeminiServiceTests(TestCase):
 
         self.assertEqual(vectors, [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
         self.assertEqual(models.embedding_calls, 1)
-        self.assertEqual(models.embedding_request['model'], 'test-embedding-model')
+        self.assertEqual(
+            models.embedding_request['model'],
+            'gemini-embedding-001',
+        )
         self.assertEqual(
             models.embedding_request['config'].task_type,
             'RETRIEVAL_QUERY',
@@ -205,6 +211,24 @@ class GeminiServiceTests(TestCase):
             models.embedding_request['config'].output_dimensionality,
             3,
         )
+
+    @override_settings(
+        GEMINI_API_KEY='test-key',
+        GEMINI_MODEL='test-model',
+        GEMINI_EMBEDDING_MODEL='gemini-embedding-001',
+    )
+    def test_embedding_request_error_points_to_embedding_configuration(self):
+        models = FakeModels(error=APIError(
+            400,
+            {'error': {'message': 'Invalid embedding request', 'status': 'INVALID_ARGUMENT'}},
+        ))
+        service = GeminiService(client=SimpleNamespace(models=models))
+
+        with self.assertRaises(GeminiServiceError) as error:
+            service.embed_contents(['A document chunk.'], task_type='RETRIEVAL_DOCUMENT')
+
+        self.assertIn('GEMINI_EMBEDDING_MODEL', str(error.exception))
+        self.assertNotIn('GEMINI_MODEL', str(error.exception))
 
     @override_settings(GEMINI_API_KEY='test-key', GEMINI_MODEL='test-model')
     def test_response_truncation_is_reported_instead_of_silently_saved(self):
@@ -279,6 +303,97 @@ class GeminiServiceTests(TestCase):
         ))
         with self.assertRaises(GeminiServiceError):
             invalid_service.generate_quiz('cells', 'easy', 1, 'Cell context.')
+
+    @override_settings(GEMINI_API_KEY='test-key', GEMINI_MODEL='test-model')
+    def test_quiz_generation_batches_small_and_100_plus_question_counts(self):
+        def quiz_response(first_index, count):
+            return json.dumps({
+                'title': 'Biology',
+                'questions': [
+                    {
+                        'question': f'What does concept {index} explain?',
+                        'options': [
+                            f'Correct fact {index}',
+                            f'Distractor A {index}',
+                            f'Distractor B {index}',
+                            f'Distractor C {index}',
+                        ],
+                        'correct_answer': 0,
+                        'explanation': f'The source explains concept {index}.',
+                    }
+                    for index in range(first_index, first_index + count)
+                ],
+            })
+
+        for requested_count in (10, 20, 50, 100, 125):
+            with self.subTest(requested_count=requested_count):
+                responses = []
+                first_index = 1
+                while first_index <= requested_count:
+                    batch_count = min(
+                        10,
+                        requested_count - first_index + 1,
+                    )
+                    responses.append(quiz_response(first_index, batch_count))
+                    first_index += batch_count
+                models = FakeModels(outcomes=responses)
+                service = GeminiService(client=SimpleNamespace(models=models))
+
+                quiz = service.generate_quiz(
+                    'cells',
+                    'easy',
+                    requested_count,
+                    'Cells are described in the source material.',
+                )
+
+                questions = quiz['questions']
+                self.assertEqual(len(questions), requested_count)
+                self.assertEqual(
+                    len({question['question'].casefold() for question in questions}),
+                    requested_count,
+                )
+                self.assertEqual(models.calls, len(responses))
+
+    @override_settings(GEMINI_API_KEY='test-key', GEMINI_MODEL='test-model')
+    def test_quiz_generation_retries_a_batch_with_cross_batch_duplicates(self):
+        def quiz_response(indices):
+            return json.dumps({
+                'title': 'Biology',
+                'questions': [
+                    {
+                        'question': f'What does concept {index} explain?',
+                        'options': [
+                            f'Correct fact {index}',
+                            f'Distractor A {index}',
+                            f'Distractor B {index}',
+                            f'Distractor C {index}',
+                        ],
+                        'correct_answer': 0,
+                        'explanation': f'The source explains concept {index}.',
+                    }
+                    for index in indices
+                ],
+            })
+
+        models = FakeModels(outcomes=[
+            quiz_response(range(1, 11)),
+            quiz_response([1, *range(11, 20)]),
+            quiz_response(range(20, 30)),
+        ])
+        service = GeminiService(client=SimpleNamespace(models=models))
+
+        quiz = service.generate_quiz(
+            'cells',
+            'easy',
+            20,
+            'Cells are described in the source material.',
+        )
+
+        question_texts = [question['question'] for question in quiz['questions']]
+        self.assertEqual(len(question_texts), 20)
+        self.assertEqual(len({question.casefold() for question in question_texts}), 20)
+        self.assertEqual(models.calls, 3)
+        self.assertIn('What does concept 1 explain?', models.request['contents'])
 
     @override_settings(GEMINI_API_KEY='test-key', GEMINI_MODEL='test-model')
     @patch('assistant.services.gemini.time.sleep')

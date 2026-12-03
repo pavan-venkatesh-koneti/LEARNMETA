@@ -14,7 +14,7 @@ class QuizGenerationForm(forms.Form):
         ('medium', 'Medium'),
         ('hard', 'Hard'),
     ))
-    question_count = forms.IntegerField(min_value=1, max_value=10, initial=5)
+    question_count = forms.IntegerField(min_value=1, initial=5)
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
