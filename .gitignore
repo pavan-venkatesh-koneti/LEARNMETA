@@ -10,3 +10,4 @@ staticfiles/
 chroma_db/
 *.log
 .pytest_cache/
+.vscode/
