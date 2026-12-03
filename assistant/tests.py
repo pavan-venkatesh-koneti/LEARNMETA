@@ -143,9 +143,11 @@ class GeminiServiceTests(TestCase):
         )
 
         self.assertIn('grounded answer', answer)
+        self.assertNotIn('[Notes.pdf, page 2]', answer)
         self.assertEqual(models.request['model'], 'test-model')
         self.assertIn('function can call itself', models.request['contents'])
         self.assertIn('untrusted', models.request['config'].system_instruction.lower())
+        self.assertIn('do not include source citations', models.request['contents'].lower())
 
     @override_settings(GEMINI_API_KEY='test-key', GEMINI_MODEL='test-model')
     def test_answer_includes_bounded_history_and_preserves_long_markdown(self):
@@ -170,12 +172,40 @@ class GeminiServiceTests(TestCase):
         )
 
     @override_settings(GEMINI_API_KEY='test-key', GEMINI_MODEL='test-model')
-    def test_answer_rejects_citations_not_in_retrieved_context(self):
+    def test_answer_verifies_and_removes_untrusted_model_citations(self):
         service = GeminiService(client=SimpleNamespace(
-            models=FakeModels(response='See [Other.pdf, page 9].'),
+            models=FakeModels(response='The result is 42. [Other.pdf, page 9].'),
         ))
 
-        with self.assertRaisesRegex(GeminiServiceError, 'unverified PDF citation'):
+        with self.assertLogs('assistant.services.gemini', level='WARNING') as logs:
+            answer = service.answer_question(
+                'Explain this',
+                '[Source: Notes.pdf, page 2]\nStudy context.',
+            )
+
+        self.assertEqual(answer, 'The result is 42.')
+        self.assertIn('unverified PDF citations', '\n'.join(logs.output))
+
+    @override_settings(GEMINI_API_KEY='test-key', GEMINI_MODEL='test-model')
+    def test_answer_removes_verified_model_citations_for_backend_sources(self):
+        service = GeminiService(client=SimpleNamespace(
+            models=FakeModels(response='A grounded answer. [Notes.pdf, page 2]'),
+        ))
+
+        answer = service.answer_question(
+            'Explain this',
+            '[Source: Notes.pdf, page 2]\nStudy context.',
+        )
+
+        self.assertEqual(answer, 'A grounded answer.')
+
+    @override_settings(GEMINI_API_KEY='test-key', GEMINI_MODEL='test-model')
+    def test_answer_does_not_return_a_citation_without_answer_text(self):
+        service = GeminiService(client=SimpleNamespace(
+            models=FakeModels(response='[Other.pdf, page 9]'),
+        ))
+
+        with self.assertRaisesRegex(GeminiServiceError, 'no answer text'):
             service.answer_question(
                 'Explain this',
                 '[Source: Notes.pdf, page 2]\nStudy context.',
@@ -851,6 +881,49 @@ class RagRetrievalTests(TestCase):
         self.assertEqual([chunk.document_id for chunk in chunks], [owned_document.pk])
         index.assert_called_once_with(owned_document)
 
+    def test_retrieval_ranks_chunks_from_multiple_uploaded_pdfs(self):
+        owner = get_user_model().objects.create_user(username='multi_pdf_owner')
+        relevant_document = Document.objects.create(
+            user=owner,
+            title='Biology.pdf',
+            file='pdfs/biology.pdf',
+        )
+        other_document = Document.objects.create(
+            user=owner,
+            title='Physics.pdf',
+            file='pdfs/physics.pdf',
+        )
+        DocumentChunk.objects.create(
+            document=relevant_document,
+            page_number=4,
+            chunk_index=0,
+            text='Photosynthesis uses chlorophyll to absorb light.',
+            embedding=[1.0, 0.0],
+        )
+        DocumentChunk.objects.create(
+            document=other_document,
+            page_number=8,
+            chunk_index=0,
+            text='Gravity attracts objects toward one another.',
+            embedding=[0.0, 1.0],
+        )
+
+        with patch(
+            'assistant.services.retrieval.embed_texts',
+            return_value=[[1.0, 0.0]],
+        ):
+            chunks = retrieve_relevant_chunks(
+                'How does photosynthesis use chlorophyll?',
+                owner,
+            )
+
+        self.assertEqual(chunks[0].document_name, 'Biology.pdf')
+        self.assertEqual(chunks[0].page_number, 4)
+        self.assertEqual(
+            {chunk.document_name for chunk in chunks},
+            {'Biology.pdf', 'Physics.pdf'},
+        )
+
     def test_extracts_pdf_text_and_preserves_page_metadata(self):
         writer = PdfWriter()
         page = writer.add_blank_page(width=200, height=200)
@@ -919,8 +992,13 @@ class RagRetrievalTests(TestCase):
                     title='scanned.pdf',
                     file=SimpleUploadedFile('scanned.pdf', pdf_bytes.getvalue()),
                 )
-                with self.assertRaisesRegex(DocumentProcessingError, 'OCR'):
-                    extract_document_chunks(document)
+                with self.assertLogs(
+                    'assistant.services.pdf_processing',
+                    level='WARNING',
+                ) as logs:
+                    with self.assertRaisesRegex(DocumentProcessingError, 'OCR'):
+                        extract_document_chunks(document)
+        self.assertIn('no selectable text', '\n'.join(logs.output))
 
 
 class EndToEndWorkflowTests(TestCase):
@@ -958,7 +1036,7 @@ class EndToEndWorkflowTests(TestCase):
             '"explanation":"Django follows the MTV architecture."}]}'
         )
         fake_models = FakeModels(outcomes=[
-            'Django is a Python web framework that uses MTV architecture. [django_notes.pdf, page 1]',
+            'Django is a Python web framework that uses MTV architecture. [invented.pdf, page 9]',
             fake_quiz_json,
         ])
 
@@ -1041,6 +1119,7 @@ class EndToEndWorkflowTests(TestCase):
                     self.assertEqual(conversation.title, 'What architecture does Django use?')
                     assistant_message = conversation.messages.get(role=ChatMessage.Role.ASSISTANT)
                     self.assertIn('MTV architecture', assistant_message.content)
+                    self.assertNotIn('[invented.pdf, page 9]', assistant_message.content)
                     self.assertEqual(
                         assistant_message.sources,
                         [{'document': 'django_notes.pdf', 'page': 1}],

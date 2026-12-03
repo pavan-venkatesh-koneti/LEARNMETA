@@ -1,3 +1,4 @@
+import logging
 import re
 from collections import Counter
 
@@ -7,6 +8,8 @@ from materials.models import Document, DocumentChunk
 
 from .embeddings import QUERY_TASK_TYPE, cosine_similarity, embed_texts
 from .pdf_processing import DocumentProcessingError, RetrievedChunk, index_document
+
+logger = logging.getLogger(__name__)
 
 
 class NoRelevantContextError(DocumentProcessingError):
@@ -25,6 +28,7 @@ def retrieve_relevant_chunks(question, user, documents=None, limit=5):
             'chunk_index',
         ))
     )
+    owned_documents = list(owned_documents)
 
     all_chunks = []
     errors = []
@@ -34,6 +38,12 @@ def retrieve_relevant_chunks(question, user, documents=None, limit=5):
             try:
                 all_chunks.extend(index_document(document))
             except DocumentProcessingError as exc:
+                logger.warning(
+                    'PDF retrieval could not index a document '
+                    '(document_id=%s, error_type=%s).',
+                    document.pk,
+                    type(exc).__name__,
+                )
                 errors.append(str(exc))
             continue
         all_chunks.extend(
@@ -51,12 +61,27 @@ def retrieve_relevant_chunks(question, user, documents=None, limit=5):
 
     if not all_chunks:
         if errors:
+            logger.error(
+                'PDF retrieval has no indexed chunks (user_id=%s, documents=%d, '
+                'failed_documents=%d).',
+                user.pk,
+                len(owned_documents),
+                len(errors),
+            )
             raise DocumentProcessingError(' '.join(errors))
+        logger.warning(
+            'PDF retrieval found no uploaded documents (user_id=%s).',
+            user.pk,
+        )
         raise DocumentProcessingError(
             'Upload a text-based PDF before asking questions or generating a quiz.'
         )
 
     if not _terms(question):
+        logger.warning(
+            'PDF retrieval question has no searchable terms (user_id=%s).',
+            user.pk,
+        )
         raise NoRelevantContextError(
             'Your question did not include searchable terms from the PDFs.'
         )
@@ -82,10 +107,27 @@ def retrieve_relevant_chunks(question, user, documents=None, limit=5):
 
     scored_chunks.sort(key=lambda chunk: chunk.score, reverse=True)
     if not scored_chunks:
+        logger.error(
+            'PDF retrieval found no usable embeddings (user_id=%s, documents=%d, '
+            'chunks=%d).',
+            user.pk,
+            len(owned_documents),
+            len(all_chunks),
+        )
         raise DocumentProcessingError(
             'No usable PDF embeddings were found. Re-upload the document to rebuild its index.'
         )
-    return scored_chunks[:limit]
+    results = scored_chunks[:limit]
+    logger.info(
+        'PDF retrieval completed (user_id=%s, documents=%d, indexed_chunks=%d, '
+        'returned_chunks=%d, top_score=%.4f).',
+        user.pk,
+        len(owned_documents),
+        len(all_chunks),
+        len(results),
+        results[0].score,
+    )
+    return results
 
 
 def format_context(chunks):

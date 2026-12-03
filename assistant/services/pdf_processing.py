@@ -1,6 +1,7 @@
 from dataclasses import dataclass
+import logging
 
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError, PdfStreamError
 
@@ -8,6 +9,8 @@ from materials.models import DocumentChunk
 
 from .embeddings import DOCUMENT_TASK_TYPE, embed_texts
 from .gemini import GeminiServiceError
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentProcessingError(Exception):
@@ -41,6 +44,7 @@ def extract_document_chunks(
                     f'{document.title} is password-protected and cannot be read.'
                 )
             chunks = []
+            page_count = len(reader.pages)
             step = words_per_chunk - overlap_words
             for page_number, page in enumerate(reader.pages, start=1):
                 words = (page.extract_text() or '').split()
@@ -59,17 +63,40 @@ def extract_document_chunks(
                         chunk_index += 1
                     if start + words_per_chunk >= len(words):
                         break
-    except DocumentProcessingError:
+    except DocumentProcessingError as exc:
+        logger.warning(
+            'PDF extraction failed (document_id=%s, error_type=%s).',
+            document.pk,
+            type(exc).__name__,
+        )
         raise
-    except (PdfReadError, PdfStreamError, OSError, ValueError):
+    except (PdfReadError, PdfStreamError, OSError, ValueError) as exc:
+        logger.warning(
+            'PDF extraction failed (document_id=%s, error_type=%s).',
+            document.pk,
+            type(exc).__name__,
+        )
         raise DocumentProcessingError(
             f'{document.title} could not be read. Upload a valid, unencrypted PDF.'
         ) from None
 
     if not chunks:
+        logger.warning(
+            'PDF extraction found no selectable text (document_id=%s, pages=%d).',
+            document.pk,
+            page_count,
+        )
         raise DocumentProcessingError(
             f'{document.title} contains no selectable text. Scanned PDFs require OCR.'
         )
+    logger.info(
+        'PDF extraction completed (document_id=%s, pages=%d, chunks=%d, '
+        'extracted_characters=%d).',
+        document.pk,
+        page_count,
+        len(chunks),
+        sum(len(chunk.text) for chunk in chunks),
+    )
     return chunks
 
 
@@ -78,33 +105,64 @@ def index_document(document) -> list[RetrievedChunk]:
         raise ValueError('Save a document before indexing its PDF content.')
 
     chunks = extract_document_chunks(document)
+    logger.info(
+        'PDF embedding started (document_id=%s, chunks=%d).',
+        document.pk,
+        len(chunks),
+    )
     try:
         embeddings = embed_texts(
             [chunk.text for chunk in chunks],
             task_type=DOCUMENT_TASK_TYPE,
         )
     except GeminiServiceError as exc:
+        logger.error(
+            'PDF embedding failed (document_id=%s, error_type=%s).',
+            document.pk,
+            type(exc).__name__,
+        )
         raise DocumentProcessingError(
             f'{document.title} was extracted but could not be indexed: {exc}'
         ) from exc
 
     if len(embeddings) != len(chunks):
+        logger.error(
+            'PDF embedding count mismatch (document_id=%s, chunks=%d, embeddings=%d).',
+            document.pk,
+            len(chunks),
+            len(embeddings),
+        )
         raise DocumentProcessingError(
             f'{document.title} could not be indexed because Gemini returned incomplete embeddings.'
         )
 
-    with transaction.atomic():
-        DocumentChunk.objects.filter(document=document).delete()
-        DocumentChunk.objects.bulk_create([
-            DocumentChunk(
-                document=document,
-                page_number=chunk.page_number,
-                chunk_index=chunk.chunk_index,
-                text=chunk.text,
-                embedding=embedding,
-            )
-            for chunk, embedding in zip(chunks, embeddings)
-        ])
+    try:
+        with transaction.atomic():
+            DocumentChunk.objects.filter(document=document).delete()
+            DocumentChunk.objects.bulk_create([
+                DocumentChunk(
+                    document=document,
+                    page_number=chunk.page_number,
+                    chunk_index=chunk.chunk_index,
+                    text=chunk.text,
+                    embedding=embedding,
+                )
+                for chunk, embedding in zip(chunks, embeddings)
+            ])
+    except DatabaseError:
+        logger.exception(
+            'PDF chunks could not be stored (document_id=%s, chunks=%d).',
+            document.pk,
+            len(chunks),
+        )
+        raise
+    logger.info(
+        'PDF indexing completed (document_id=%s, stored_chunks=%d, '
+        'embedding_dimensions=%d).',
+        document.pk,
+        len(chunks),
+        len(embeddings[0]),
+    )
     return [
         RetrievedChunk(
             document_id=chunk.document_id,
