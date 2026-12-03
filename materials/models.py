@@ -18,3 +18,27 @@ class Document(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class DocumentChunk(models.Model):
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.CASCADE,
+        related_name='chunks',
+    )
+    page_number = models.PositiveIntegerField()
+    chunk_index = models.PositiveIntegerField()
+    text = models.TextField()
+    embedding = models.JSONField(default=list)
+
+    class Meta:
+        ordering = ('page_number', 'chunk_index')
+        constraints = [
+            models.UniqueConstraint(
+                fields=('document', 'page_number', 'chunk_index'),
+                name='unique_document_chunk_location',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.document.title}, page {self.page_number}, chunk {self.chunk_index}'

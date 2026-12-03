@@ -2,20 +2,31 @@
 {% block title %}Generate Quiz | LearnMate AI{% endblock %}
 {% block content %}
 <header class="dashboard-header">
-    <div><p class="eyebrow">PRACTICE</p><h1>Generate a quiz</h1></div>
+    <div>
+        <p class="eyebrow">PRACTICE</p>
+        <h1>Generate a quiz</h1>
+        <p class="muted">Create a multiple-choice quiz tailored to your uploaded study PDFs.</p>
+    </div>
 </header>
 
 {% if messages %}
-    {% for message in messages %}<p class="form-alert">{{ message }}</p>{% endfor %}
+    {% for message in messages %}
+        <div class="form-alert"><i class="bi bi-exclamation-octagon-fill"></i><span>{{ message }}</span></div>
+    {% endfor %}
 {% endif %}
 
 <section class="panel quiz-form-panel">
     <p class="muted">Questions are generated from the selected PDF. Your score is calculated and saved when you submit the quiz.</p>
     {% if not has_documents %}
-        <p class="empty-state">Upload a PDF before creating a quiz.</p>
-        <a href="{% url 'materials:document_list' %}">Go to my documents</a>
+        <div class="form-warning">
+            <i class="bi bi-folder-plus"></i>
+            <div>
+                <p class="mb-1">Upload a PDF before creating a quiz.</p>
+                <a href="{% url 'materials:document_list' %}" style="font-weight: 700;">Go to my documents</a>
+            </div>
+        </div>
     {% endif %}
-    <form method="post" class="quiz-form">
+    <form method="post" class="quiz-form" data-loading-text="Generating quiz with Gemini...">
         {% csrf_token %}
         {% for field in form %}
             <div class="form-group">
@@ -25,7 +36,11 @@
             </div>
         {% endfor %}
         {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
-        <button type="submit" {% if not has_documents %}disabled{% endif %}>Generate quiz</button>
+        <div>
+            <button class="primary-button" type="submit" {% if not has_documents %}disabled{% endif %}>
+                <i class="bi bi-lightning-charge-fill"></i> Generate quiz
+            </button>
+        </div>
     </form>
 </section>
 {% endblock %}

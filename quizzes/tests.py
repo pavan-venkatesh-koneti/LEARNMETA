@@ -114,3 +114,36 @@ class QuizIntegrationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Biology.pdf')
         self.assertNotContains(response, 'Private.pdf')
+
+    def test_incomplete_quiz_submission_preserves_selected_answers(self):
+        quiz = Quiz.objects.create(
+            user=self.user,
+            document=self.document,
+            title='Cell Biology',
+            topic='Cells',
+            difficulty=Quiz.Difficulty.EASY,
+            total_questions=2,
+        )
+        q1 = QuizQuestion.objects.create(
+            quiz=quiz,
+            question_text='Question 1?',
+            options=['A1', 'B1', 'C1', 'D1'],
+            correct_answer=0,
+            explanation='Reason 1.',
+        )
+        QuizQuestion.objects.create(
+            quiz=quiz,
+            question_text='Question 2?',
+            options=['A2', 'B2', 'C2', 'D2'],
+            correct_answer=1,
+            explanation='Reason 2.',
+        )
+
+        response = self.client.post(
+            reverse('quizzes:take', args=[quiz.pk]),
+            {f'question_{q1.pk}': '0'},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'Select an answer for every question.', status_code=400)
+        self.assertEqual(response.context['submitted_answers'], {str(q1.pk): 0})

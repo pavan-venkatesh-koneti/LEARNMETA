@@ -7,38 +7,102 @@
         <h1>Welcome back, {{ user.username }}</h1>
         <p class="muted">Here is a snapshot of your activity.</p>
     </div>
+    <div class="row-actions">
+        <a class="secondary-button" href="{% url 'materials:document_list' %}">
+            <i class="bi bi-cloud-arrow-up"></i> Upload PDF
+        </a>
+        <a class="primary-button" href="{% url 'assistant:conversation_list' %}">
+            <i class="bi bi-stars"></i> Ask AI Assistant
+        </a>
+    </div>
 </header>
 
 <section class="stat-grid" aria-label="Learning statistics">
-    <article class="stat-card"><span>Documents</span><strong>{{ document_count }}</strong></article>
-    <article class="stat-card"><span>Questions asked</span><strong>{{ question_count }}</strong></article>
-    <article class="stat-card"><span>Quizzes completed</span><strong>{{ quiz_count }}</strong></article>
-    <article class="stat-card"><span>Average quiz score</span>
+    <article class="stat-card">
+        <div class="stat-card-top"><span>Documents</span><span class="stat-icon terracotta"><i class="bi bi-file-earmark-pdf-fill"></i></span></div>
+        <strong>{{ document_count }}</strong>
+    </article>
+    <article class="stat-card">
+        <div class="stat-card-top"><span>Questions asked</span><span class="stat-icon lavender"><i class="bi bi-chat-dots-fill"></i></span></div>
+        <strong>{{ question_count }}</strong>
+    </article>
+    <article class="stat-card">
+        <div class="stat-card-top"><span>Quizzes completed</span><span class="stat-icon olive"><i class="bi bi-patch-check-fill"></i></span></div>
+        <strong>{{ quiz_count }}</strong>
+    </article>
+    <article class="stat-card">
+        <div class="stat-card-top"><span>Average quiz score</span><span class="stat-icon neutral"><i class="bi bi-graph-up-arrow"></i></span></div>
         <strong>{% if average_score != None %}{{ average_score|floatformat:1 }}%{% else %}—{% endif %}</strong>
     </article>
 </section>
 
+<section class="quick-actions-grid" aria-label="Quick actions">
+    <a class="quick-action-card" href="{% url 'materials:document_list' %}">
+        <span class="stat-icon terracotta"><i class="bi bi-upload"></i></span>
+        <div>
+            <strong>Upload Study Material</strong>
+            <small>Add lecture PDFs for AI search</small>
+        </div>
+    </a>
+    <a class="quick-action-card" href="{% url 'assistant:conversation_list' %}">
+        <span class="stat-icon lavender"><i class="bi bi-robot"></i></span>
+        <div>
+            <strong>Start AI Conversation</strong>
+            <small>Get answers with page citations</small>
+        </div>
+    </a>
+    <a class="quick-action-card" href="{% url 'quizzes:generate' %}">
+        <span class="stat-icon olive"><i class="bi bi-lightning-charge-fill"></i></span>
+        <div>
+            <strong>Generate Practice Quiz</strong>
+            <small>Test knowledge from any PDF</small>
+        </div>
+    </a>
+</section>
+
 <section class="dashboard-columns">
     <article class="panel">
-        <div class="panel-heading"><h2>Recent documents</h2><a href="{% url 'materials:document_list' %}">View all</a></div>
+        <div class="panel-heading">
+            <h2><i class="bi bi-folder2-open text-primary"></i> Recent documents</h2>
+            <a href="{% url 'materials:document_list' %}">View all</a>
+        </div>
         {% for document in recent_documents %}
-            <div class="activity-row"><span>{{ document.title }}</span><time>{{ document.uploaded_at|date:"M j, Y" }}</time></div>
+            <div class="activity-row">
+                <span>{{ document.title }}</span>
+                <time>{{ document.uploaded_at|date:"M j, Y" }}</time>
+            </div>
         {% empty %}
             <p class="empty-state">No documents uploaded yet.</p>
         {% endfor %}
     </article>
     <article class="panel">
-        <div class="panel-heading"><h2>Recent conversations</h2><a href="{% url 'assistant:conversation_list' %}">View all</a></div>
+        <div class="panel-heading">
+            <h2><i class="bi bi-chat-left-text text-info"></i> Recent conversations</h2>
+            <a href="{% url 'assistant:conversation_list' %}">View all</a>
+        </div>
         {% for conversation in recent_conversations %}
-            <div class="activity-row"><a href="{% url 'assistant:conversation_detail' conversation.pk %}">{{ conversation.title }}</a><time>{{ conversation.updated_at|date:"M j, Y" }}</time></div>
+            <div class="activity-row">
+                <a href="{% url 'assistant:conversation_detail' conversation.pk %}">{{ conversation.title }}</a>
+                <time>{{ conversation.updated_at|date:"M j, Y" }}</time>
+            </div>
         {% empty %}
             <p class="empty-state">No conversations yet.</p>
         {% endfor %}
     </article>
     <article class="panel">
-        <div class="panel-heading"><h2>Recent quiz attempts</h2><a href="{% url 'quizzes:history' %}">View all</a></div>
+        <div class="panel-heading">
+            <h2><i class="bi bi-trophy text-success"></i> Recent quiz attempts</h2>
+            <a href="{% url 'quizzes:history' %}">View all</a>
+        </div>
         {% for attempt in recent_attempts %}
-            <div class="activity-row"><a href="{% url 'quizzes:attempt_result' attempt.pk %}">{{ attempt.title }}</a><strong>{{ attempt.percentage|floatformat:0 }}%</strong></div>
+            <div class="activity-row">
+                {% if attempt.quiz %}
+                    <a href="{% url 'quizzes:attempt_result' attempt.pk %}">{{ attempt.title }}</a>
+                {% else %}
+                    <span>{{ attempt.title }}</span>
+                {% endif %}
+                <span class="badge-pill badge-accent">{{ attempt.percentage|floatformat:0 }}%</span>
+            </div>
         {% empty %}
             <p class="empty-state">No quiz attempts yet.</p>
         {% endfor %}

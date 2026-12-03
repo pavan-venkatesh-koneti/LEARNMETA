@@ -2,22 +2,48 @@
 {% block title %}{{ quiz.title }} | LearnMate AI{% endblock %}
 {% block content %}
 <header class="dashboard-header">
-    <div><p class="eyebrow">{{ quiz.get_difficulty_display|upper }} QUIZ</p><h1>{{ quiz.title }}</h1><p class="muted">From {{ quiz.document.title }}</p></div>
+    <div>
+        <p class="eyebrow">{{ quiz.get_difficulty_display|upper }} QUIZ</p>
+        <h1>{{ quiz.title }}</h1>
+        <p class="muted">From {{ quiz.document.title }} &bull; {{ questions|length }} question{{ questions|length|pluralize }}</p>
+    </div>
+    <span id="quizProgressCounter" class="badge-pill badge-primary">0 of {{ questions|length }} answered</span>
 </header>
-{% if messages %}{% for message in messages %}<p class="form-alert">{{ message }}</p>{% endfor %}{% endif %}
-<form method="post" class="quiz-questions">
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="form-alert"><i class="bi bi-exclamation-circle-fill"></i><span>{{ message }}</span></div>
+    {% endfor %}
+{% endif %}
+
+<form id="takeQuizForm" method="post" class="quiz-questions" data-question-count="{{ questions|length }}">
     {% csrf_token %}
     {% for question in questions %}
-        <fieldset class="panel question-card">
+        <fieldset class="question-card">
             <legend>{{ forloop.counter }}. {{ question.question_text }}</legend>
-            {% for option in question.options %}
-                <label class="answer-option">
-                    <input type="radio" name="question_{{ question.pk }}" value="{{ forloop.counter0 }}">
-                    {{ option }}
-                </label>
-            {% endfor %}
+            <div class="answer-options-list">
+                {% for option in question.options %}
+                    <label class="answer-option">
+                        <input
+                            type="radio"
+                            name="question_{{ question.pk }}"
+                            value="{{ forloop.counter0 }}"
+                            {% if submitted_answers %}
+                                {% for qid, ans in submitted_answers.items %}
+                                    {% if qid == question.pk|stringformat:"s" and ans == forloop.parentloop.counter0 %}checked{% endif %}
+                                {% endfor %}
+                            {% endif %}
+                        >
+                        <span>{{ option }}</span>
+                    </label>
+                {% endfor %}
+            </div>
         </fieldset>
     {% endfor %}
-    <button type="submit">Submit answers</button>
+    <div>
+        <button class="primary-button" type="submit">
+            <i class="bi bi-check2-circle"></i> Submit answers
+        </button>
+    </div>
 </form>
 {% endblock %}

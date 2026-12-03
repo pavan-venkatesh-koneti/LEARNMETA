@@ -1,27 +1,41 @@
 {% extends 'dashboard/base.html' %}
+{% load chat_formatting %}
 {% block title %}{{ conversation.title }} | LearnMate AI{% endblock %}
 {% block content %}
 <header class="dashboard-header">
     <div>
         <p class="eyebrow">STUDY ASSISTANT</p>
         <h1>{{ conversation.title }}</h1>
-        <a href="{% url 'assistant:conversation_list' %}">Back to conversations</a>
+        <a href="{% url 'assistant:conversation_list' %}" style="font-weight: 600; font-size: 0.9rem;">
+            <i class="bi bi-arrow-left"></i> Back to conversations
+        </a>
     </div>
+    <a class="secondary-button" href="{% url 'materials:document_list' %}">
+        <i class="bi bi-file-earmark-pdf"></i> Manage PDFs
+    </a>
 </header>
 
 {% if messages %}
     {% for message in messages %}
-        <p class="form-alert">{{ message }}</p>
+        <div class="{% if message.tags == 'success' %}form-success{% else %}form-alert{% endif %}">
+            <i class="bi {% if message.tags == 'success' %}bi-check-circle-fill{% else %}bi-exclamation-octagon-fill{% endif %}"></i>
+            <span>{{ message }}</span>
+        </div>
     {% endfor %}
 {% endif %}
 
-<section class="panel">
+<section id="chatThread" class="panel chat-panel">
     {% for message in chat_messages %}
-        <div class="message-row">
-            <strong>{{ message.get_role_display }}</strong>
-            <p>{{ message.content|linebreaksbr }}</p>
+        <div class="message-row {% if message.role == 'student' %}is-student{% else %}is-assistant{% endif %}">
+            <div class="message-meta">
+                <i class="bi {% if message.role == 'student' %}bi-person-fill{% else %}bi-stars{% endif %}"></i>
+                <span>{{ message.get_role_display }}</span>
+            </div>
+            <div class="message-content">{{ message.content|chat_markdown }}</div>
             {% if message.sources %}
-                <p class="message-sources">Sources:
+                <p class="message-sources">
+                    <i class="bi bi-journal-bookmark-fill me-1 text-primary"></i>
+                    <strong>Sources:</strong>
                     {% for source in message.sources %}
                         {{ source.document }}, page {{ source.page }}{% if not forloop.last %}; {% endif %}
                     {% endfor %}
@@ -30,16 +44,25 @@
             <time>{{ message.created_at|date:"M j, Y H:i" }}</time>
         </div>
     {% empty %}
-        <p class="empty-state">Ask a question based on your uploaded PDFs.</p>
+        <div class="empty-state text-center py-4">
+            <i class="bi bi-chat-square-quote fs-2 text-primary d-block mb-2"></i>
+            <p class="mb-0">Ask a question based on your uploaded PDFs.</p>
+        </div>
     {% endfor %}
 </section>
 
 <section class="panel chat-composer">
-    <form method="post">
+    <form method="post" data-loading-text="Thinking with Gemini...">
         {% csrf_token %}
+        {{ form.submission_id }}
         {{ form.question }}
         {% for error in form.question.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-        <button type="submit">Ask LearnMate</button>
+        <div class="composer-footer">
+            <small class="muted">Tip: Press Ctrl+Enter to send. Answers cite your uploaded PDFs.</small>
+            <button class="primary-button" type="submit">
+                <i class="bi bi-send-fill"></i> Ask LearnMate
+            </button>
+        </div>
     </form>
 </section>
 {% endblock %}

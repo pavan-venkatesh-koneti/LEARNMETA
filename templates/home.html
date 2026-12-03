@@ -1,87 +1,201 @@
-
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>LearnMate AI</title>
-
-    {% load static %}
+    <title>LearnMate AI — Intelligent Learning Assistant</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
-
 <body class="home-page">
     <header class="site-header">
-        <a class="site-brand" href="{% url 'home' %}">LearnMate <span>AI</span></a>
-        <nav aria-label="Main navigation">
-            <a href="{% url 'home' %}">Home</a>
-            <a href="#features">Features</a>
-            <a href="#about">About</a>
-            <a href="#contact">Contact</a>
-            {% if user.is_authenticated %}
-                <a href="{% url 'accounts:dashboard' %}">Dashboard</a>
-                <form class="nav-logout" method="post" action="{% url 'accounts:logout' %}">
-                    {% csrf_token %}<button type="submit">Logout</button>
-                </form>
-            {% else %}
-                <a href="{% url 'accounts:login' %}">Login</a>
-                <a class="nav-register" href="{% url 'accounts:register' %}">Register</a>
-            {% endif %}
-        </nav>
+        <div class="site-header-inner">
+            <a class="site-brand" href="{% url 'home' %}">
+                <span class="brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
+                <span>LearnMate <span class="brand-ai">AI</span></span>
+            </a>
+            <nav class="site-nav" aria-label="Main navigation">
+                <a href="{% url 'home' %}">Home</a>
+                <a href="#features">Features</a>
+                <a href="#about">About</a>
+                <a href="#contact">Contact</a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'accounts:dashboard' %}">Dashboard</a>
+                    <form class="nav-logout" method="post" action="{% url 'accounts:logout' %}">
+                        {% csrf_token %}<button type="submit">Logout</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'accounts:login' %}">Login</a>
+                    <a class="nav-register" href="{% url 'accounts:register' %}">Register</a>
+                {% endif %}
+            </nav>
+        </div>
     </header>
 
     <main>
         <section class="hero">
-            <p class="eyebrow">LEARN WITH CLARITY</p>
-            <h1>Your personal learning workspace</h1>
-            <p>Keep study materials organized and build a more consistent learning habit.</p>
-            {% if user.is_authenticated %}
-                <a class="primary-button" href="{% url 'accounts:dashboard' %}">Open Dashboard</a>
-            {% else %}
-                <a class="primary-button" href="{% url 'accounts:register' %}">Get Started</a>
-                <a class="secondary-button" href="{% url 'accounts:login' %}">Sign In</a>
-            {% endif %}
+            <div class="hero-container">
+                <div class="fade-in-up">
+                    <span class="hero-pill">
+                        <i class="bi bi-stars"></i>
+                        AI-POWERED STUDY WORKSPACE
+                    </span>
+                    <h1>Turn your study PDFs into <span class="gradient-text">interactive clarity</span></h1>
+                    <p class="hero-lead">
+                        Upload course notes, ask grounded AI questions with page citations, and generate adaptive quizzes to master every topic faster.
+                    </p>
+                    <div class="hero-actions">
+                        {% if user.is_authenticated %}
+                            <a class="primary-button" href="{% url 'accounts:dashboard' %}">
+                                <i class="bi bi-grid-1x2-fill"></i> Open Dashboard
+                            </a>
+                            <a class="secondary-button" href="{% url 'assistant:conversation_list' %}">
+                                <i class="bi bi-chat-dots"></i> Study Assistant
+                            </a>
+                        {% else %}
+                            <a class="primary-button" href="{% url 'accounts:register' %}">
+                                <i class="bi bi-rocket-takeoff"></i> Get Started
+                            </a>
+                            <a class="secondary-button" href="{% url 'accounts:login' %}">
+                                <i class="bi bi-box-arrow-in-right"></i> Sign In
+                            </a>
+                        {% endif %}
+                    </div>
+                    <div class="hero-trust">
+                        <span><i class="bi bi-check-circle-fill"></i> Page-cited PDF answers</span>
+                        <span><i class="bi bi-check-circle-fill"></i> Instant AI quiz generation</span>
+                        <span><i class="bi bi-check-circle-fill"></i> Private per-student library</span>
+                    </div>
+                </div>
+
+                <div class="hero-preview-card fade-in-up" aria-hidden="true">
+                    <div class="preview-header">
+                        <strong><i class="bi bi-cpu me-2 text-primary"></i>LearnMate Workflow</strong>
+                        <span class="badge-pill badge-accent">Live Gemini RAG</span>
+                    </div>
+                    <div class="preview-step">
+                        <div class="preview-step-icon terracotta"><i class="bi bi-file-earmark-pdf-fill"></i></div>
+                        <div>
+                            <strong>1. Upload Study PDFs</strong>
+                            <div class="muted" style="font-size: 0.85rem;">Automatic text extraction &amp; page indexing</div>
+                        </div>
+                    </div>
+                    <div class="preview-step">
+                        <div class="preview-step-icon lavender"><i class="bi bi-chat-square-quote-fill"></i></div>
+                        <div>
+                            <strong>2. Ask Grounded Questions</strong>
+                            <div class="muted" style="font-size: 0.85rem;">Gemini answers directly from your notes with page citations</div>
+                        </div>
+                    </div>
+                    <div class="preview-step">
+                        <div class="preview-step-icon olive"><i class="bi bi-patch-check-fill"></i></div>
+                        <div>
+                            <strong>3. Practice &amp; Track Mastery</strong>
+                            <div class="muted" style="font-size: 0.85rem;">Custom difficulty quizzes with instant explanations &amp; scores</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <section id="features" class="home-section">
-            <p class="eyebrow">WORKSPACE</p>
-            <h2>Everything in one place</h2>
+            <div class="section-header">
+                <p class="eyebrow">WORKSPACE</p>
+                <h2>Everything you need to study smarter</h2>
+                <p class="muted">Focused tools built around your own lecture notes and textbooks.</p>
+            </div>
             <div class="features">
-                <a class="card feature-card" href="{% if user.is_authenticated %}{% url 'materials:document_list' %}{% else %}{% url 'accounts:login' %}{% endif %}">
-                    <span class="feature-icon">01</span><h3>Study documents</h3><p>Upload and manage your personal PDF files.</p>
+                <a class="feature-card" href="{% if user.is_authenticated %}{% url 'materials:document_list' %}{% else %}{% url 'accounts:login' %}{% endif %}">
+                    <span class="feature-icon"><i class="bi bi-folder2-open"></i></span>
+                    <h3>Study documents</h3>
+                    <p>Upload and organize your personal PDF notes with instant text extraction and secure access.</p>
                 </a>
-                <a class="card feature-card" href="{% if user.is_authenticated %}{% url 'assistant:conversation_list' %}{% else %}{% url 'accounts:login' %}{% endif %}">
-                    <span class="feature-icon">02</span><h3>Study assistant</h3><p>Keep your study conversation history together.</p>
+                <a class="feature-card" href="{% if user.is_authenticated %}{% url 'assistant:conversation_list' %}{% else %}{% url 'accounts:login' %}{% endif %}">
+                    <span class="feature-icon"><i class="bi bi-robot"></i></span>
+                    <h3>Study assistant</h3>
+                    <p>Ask focused questions and get Gemini-powered explanations backed by exact document pages.</p>
                 </a>
-                <a class="card feature-card" href="{% if user.is_authenticated %}{% url 'quizzes:history' %}{% else %}{% url 'accounts:login' %}{% endif %}">
-                    <span class="feature-icon">03</span><h3>Quiz progress</h3><p>Review saved quiz attempts and scores.</p>
+                <a class="feature-card" href="{% if user.is_authenticated %}{% url 'quizzes:history' %}{% else %}{% url 'accounts:login' %}{% endif %}">
+                    <span class="feature-icon"><i class="bi bi-bar-chart-line"></i></span>
+                    <h3>Quiz progress</h3>
+                    <p>Generate multiple-choice practice tests from any PDF and review saved quiz attempts and scores.</p>
                 </a>
             </div>
         </section>
 
-        <section id="about" class="home-section about-section">
-            <p class="eyebrow">ABOUT LEARNMATE</p>
-            <h2>A calmer way to study</h2>
-            <p>LearnMate keeps your account and learning activity together. Dashboard statistics are based on records saved to your account.</p>
+        <section id="about" class="about-band">
+            <div class="home-section about-grid">
+                <div>
+                    <p class="eyebrow">ABOUT LEARNMATE</p>
+                    <h2>A calmer, evidence-backed way to study</h2>
+                    <p class="muted">
+                        LearnMate keeps your materials, AI conversations, and quiz analytics in one distraction-free workspace. Every answer is grounded in your uploaded PDFs and every dashboard statistic comes directly from your saved learning activity.
+                    </p>
+                </div>
+                <div class="workflow-pills">
+                    <div class="workflow-pill-card">
+                        <strong><i class="bi bi-shield-lock text-primary me-1"></i> Private Library</strong>
+                        <span>Only you can view, search, or quiz on your uploaded PDFs.</span>
+                    </div>
+                    <div class="workflow-pill-card">
+                        <strong><i class="bi bi-bookmark-check text-info me-1"></i> Source Citations</strong>
+                        <span>Assistant answers cite exact document titles and page numbers.</span>
+                    </div>
+                    <div class="workflow-pill-card">
+                        <strong><i class="bi bi-lightning-charge text-success me-1"></i> Fast Quizzes</strong>
+                        <span>Choose topic, difficulty, and question count in seconds.</span>
+                    </div>
+                    <div class="workflow-pill-card">
+                        <strong><i class="bi bi-graph-up-arrow text-primary me-1"></i> Real Progress</strong>
+                        <span>Track attempts, averages, and explanations over time.</span>
+                    </div>
+                </div>
+            </div>
         </section>
 
-        <section id="contact" class="home-section contact-section">
-            <p class="eyebrow">GET IN TOUCH</p>
-            <h2>Contact the LearnMate team</h2>
-            {% if messages %}{% for message in messages %}<p class="form-success">{{ message }}</p>{% endfor %}{% endif %}
-            <form method="post" class="contact-form">
-                {% csrf_token %}
-                {% for field in contact_form %}
-                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                    {{ field }}
-                    {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
-                {% endfor %}
-                <button type="submit">Send message</button>
-            </form>
-            <p class="muted">In local development, messages are written to the Django console email backend.</p>
+        <section id="contact" class="home-section">
+            <div class="contact-card">
+                <p class="eyebrow">GET IN TOUCH</p>
+                <h2>Contact the LearnMate team</h2>
+                <p class="muted">Have feedback or a question about the platform? Send us a note below.</p>
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="form-success"><i class="bi bi-check-circle-fill"></i><span>{{ message }}</span></div>
+                    {% endfor %}
+                {% endif %}
+                <form method="post" class="contact-form">
+                    {% csrf_token %}
+                    {% for field in contact_form %}
+                        <div>
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                        </div>
+                    {% endfor %}
+                    <div>
+                        <button class="primary-button" type="submit">
+                            <i class="bi bi-send-fill"></i> Send message
+                        </button>
+                    </div>
+                </form>
+                <p class="muted mb-0" style="font-size: 0.82rem; margin-top: 12px;">
+                    In local development, messages are written to the Django console email backend.
+                </p>
+            </div>
         </section>
     </main>
-    <footer class="site-footer"><a class="site-brand" href="{% url 'home' %}">LearnMate <span>AI</span></a><span>Study at your own pace.</span></footer>
+
+    <footer class="site-footer">
+        <div class="site-footer-inner">
+            <a class="site-brand" href="{% url 'home' %}">
+                <span class="brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
+                <span>LearnMate <span class="brand-ai">AI</span></span>
+            </a>
+            <span style="font-size: 0.9rem;">Study at your own pace with grounded AI insights.</span>
+        </div>
+    </footer>
+    <script src="{% static 'js/script.js' %}"></script>
 </body>
 </html>

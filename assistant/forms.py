@@ -1,3 +1,5 @@
+import uuid
+
 from django import forms
 
 
@@ -9,6 +11,11 @@ class ContactForm(forms.Form):
 
 
 class QuestionForm(forms.Form):
+    submission_id = forms.UUIDField(
+        required=False,
+        widget=forms.HiddenInput,
+        initial=uuid.uuid4,
+    )
     question = forms.CharField(
         max_length=2000,
         widget=forms.Textarea(attrs={

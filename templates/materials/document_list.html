@@ -1,25 +1,79 @@
 {% extends 'dashboard/base.html' %}
 {% block title %}My Documents | LearnMate AI{% endblock %}
 {% block content %}
-<header class="dashboard-header"><div><p class="eyebrow">STUDY MATERIALS</p><h1>My documents</h1><p class="muted">Upload and manage your PDF files.</p></div></header>
+<header class="dashboard-header">
+    <div>
+        <p class="eyebrow">STUDY MATERIALS</p>
+        <h1>My documents</h1>
+        <p class="muted">Upload and manage your PDF files for AI chat and quiz generation.</p>
+    </div>
+    {% if documents %}
+        <a class="primary-button" href="{% url 'assistant:conversation_list' %}">
+            <i class="bi bi-stars"></i> Ask AI about these PDFs
+        </a>
+    {% endif %}
+</header>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="{% if message.tags == 'warning' %}form-warning{% elif message.tags == 'error' %}form-alert{% else %}form-success{% endif %}">
+            <i class="bi {% if message.tags == 'warning' %}bi-exclamation-triangle-fill{% elif message.tags == 'error' %}bi-x-circle-fill{% else %}bi-check-circle-fill{% endif %}"></i>
+            <span>{{ message }}</span>
+        </div>
+    {% endfor %}
+{% endif %}
+
 <section class="panel upload-panel">
-    <h2>Upload a PDF</h2>
-    <form method="post" enctype="multipart/form-data" class="upload-form">
+    <h2 style="font-size: 1.1rem; margin-bottom: 14px;"><i class="bi bi-cloud-arrow-up-fill text-primary me-2"></i>Upload a PDF</h2>
+    <form method="post" enctype="multipart/form-data" class="upload-dropzone" id="pdfDropzone" data-loading-text="Uploading & indexing...">
         {% csrf_token %}
-        {{ form.file }}
-        {% for error in form.file.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
-        <button type="submit">Upload PDF</button>
+        <div class="upload-dropzone-info">
+            <span class="stat-icon terracotta"><i class="bi bi-file-earmark-arrow-up"></i></span>
+            <div>
+                <strong style="display: block;">Choose or drag a PDF here</strong>
+                <small id="selectedFileName" class="muted">PDF files up to 20 MB</small>
+            </div>
+        </div>
+        <div class="upload-form">
+            {{ form.file }}
+            <button class="primary-button" type="submit">
+                <i class="bi bi-upload"></i> Upload PDF
+            </button>
+        </div>
     </form>
+    {% for error in form.file.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
 </section>
+
 <section class="panel">
-    <h2>Uploaded documents</h2>
+    <div class="panel-heading">
+        <h2><i class="bi bi-collection text-primary"></i> Uploaded documents</h2>
+        <span class="badge-pill badge-primary">{{ documents|length }} file{{ documents|length|pluralize }}</span>
+    </div>
     {% for document in documents %}
         <div class="activity-row">
-            <span>{{ document.title }} <small>({{ document.processing_status }})</small></span>
+            <div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <i class="bi bi-file-earmark-pdf-fill text-danger"></i>
+                    <strong>{{ document.title }}</strong>
+                    {% if document.processing_status == 'ready' %}
+                        <span class="badge-pill badge-accent">Ready</span>
+                    {% elif document.processing_status == 'needs_attention' %}
+                        <span class="badge-pill badge-warning">Needs OCR / unreadable</span>
+                    {% else %}
+                        <span class="badge-pill badge-secondary">{{ document.processing_status }}</span>
+                    {% endif %}
+                </div>
+                <small>Uploaded {{ document.uploaded_at|date:"M j, Y H:i" }}</small>
+            </div>
             <div class="row-actions">
-                <a href="{% url 'materials:download_document' document.pk %}">Open</a>
-                <form method="post" action="{% url 'materials:delete_document' document.pk %}">
-                    {% csrf_token %}<button class="text-button" type="submit">Delete</button>
+                <a class="btn-lm-soft" href="{% url 'materials:download_document' document.pk %}">
+                    <i class="bi bi-box-arrow-up-right"></i> Open
+                </a>
+                <form method="post" action="{% url 'materials:delete_document' document.pk %}" data-confirm="Delete '{{ document.title }}'? Any quizzes linked to it will also be removed.">
+                    {% csrf_token %}
+                    <button class="text-button" type="submit">
+                        <i class="bi bi-trash"></i> Delete
+                    </button>
                 </form>
             </div>
         </div>

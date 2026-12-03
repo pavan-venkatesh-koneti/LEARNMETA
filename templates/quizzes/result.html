@@ -2,17 +2,56 @@
 {% block title %}Quiz Result | LearnMate AI{% endblock %}
 {% block content %}
 <header class="dashboard-header">
-    <div><p class="eyebrow">QUIZ COMPLETE</p><h1>{{ attempt.title }}</h1><p class="muted">Score: {{ attempt.score }} / {{ attempt.total_questions }} ({{ attempt.percentage|floatformat:1 }}%)</p></div>
+    <div>
+        <p class="eyebrow">QUIZ COMPLETE</p>
+        <h1>{{ attempt.title }}</h1>
+        <p class="muted">Completed {{ attempt.completed_at|date:"M j, Y H:i" }}</p>
+    </div>
 </header>
-<section class="quiz-questions">
+
+<section class="panel result-summary-card">
+    <div>
+        <span class="badge-pill {% if attempt.percentage >= 70 %}badge-accent{% else %}badge-secondary{% endif %} mb-2">
+            {% if attempt.percentage >= 70 %}Great job!{% else %}Keep practicing!{% endif %}
+        </span>
+        <h2 style="margin: 4px 0;">Score: {{ attempt.score }} / {{ attempt.total_questions }} ({{ attempt.percentage|floatformat:1 }}%)</h2>
+        <p class="muted mb-0">Review each answer and explanation below.</p>
+    </div>
+    <div class="score-ring">
+        <strong>{{ attempt.percentage|floatformat:0 }}%</strong>
+        <span>{{ attempt.score }}/{{ attempt.total_questions }} correct</span>
+    </div>
+</section>
+
+<section class="quiz-questions mb-4">
     {% for item in results %}
-        <article class="panel question-card">
-            <h2>{{ forloop.counter }}. {{ item.question.question_text }}</h2>
-            <p>Your answer: {{ item.selected_text|default:"No answer" }}</p>
-            <p>Correct answer: {{ item.correct_text }}</p>
-            <p class="muted">{{ item.question.explanation }}</p>
+        <article class="question-card {% if item.is_correct %}is-correct{% else %}is-incorrect{% endif %}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
+                <h2>{{ forloop.counter }}. {{ item.question.question_text }}</h2>
+                {% if item.is_correct %}
+                    <span class="badge-pill badge-accent"><i class="bi bi-check-lg"></i> Correct</span>
+                {% else %}
+                    <span class="badge-pill badge-danger"><i class="bi bi-x-lg"></i> Incorrect</span>
+                {% endif %}
+            </div>
+            <p class="mb-1"><strong>Your answer:</strong> {{ item.selected_text|default:"No answer" }}</p>
+            <p class="mb-2"><strong>Correct answer:</strong> {{ item.correct_text }}</p>
+            <p class="muted mb-0"><i class="bi bi-lightbulb text-warning me-1"></i>{{ item.question.explanation }}</p>
         </article>
     {% endfor %}
 </section>
-<a class="primary-button" href="{% url 'quizzes:history' %}">Back to quiz history</a>
+
+<div class="row-actions">
+    <a class="primary-button" href="{% url 'quizzes:history' %}">
+        <i class="bi bi-clock-history"></i> Back to quiz history
+    </a>
+    {% if attempt.quiz %}
+        <a class="secondary-button" href="{% url 'quizzes:take' attempt.quiz.pk %}">
+            <i class="bi bi-arrow-repeat"></i> Retake quiz
+        </a>
+    {% endif %}
+    <a class="secondary-button" href="{% url 'quizzes:generate' %}">
+        <i class="bi bi-plus-lg"></i> Generate new quiz
+    </a>
+</div>
 {% endblock %}

@@ -166,3 +166,26 @@ class AuthenticationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Please enter a correct username and password')
+
+    def test_profile_shows_real_account_statistics(self):
+        user = get_user_model().objects.create_user(
+            username='profilestudent',
+            email='profile@example.com',
+            password='Strong-Test-Password-2026',
+        )
+        Document.objects.create(user=user, title='Notes.pdf', file='pdfs/notes.pdf')
+        Conversation.objects.create(user=user, title='Study thread')
+        QuizAttempt.objects.create(
+            user=user,
+            title='Sample quiz',
+            score=4,
+            total_questions=5,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse('accounts:profile'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'profilestudent')
+        self.assertContains(response, 'profile@example.com')
+        self.assertContains(response, '80.0%')

@@ -55,4 +55,19 @@ def dashboard(request):
 
 @login_required
 def profile(request):
-    return render(request, 'accounts/profile.html')
+    user = request.user
+    attempts = QuizAttempt.objects.filter(user=user)
+    average_score = attempts.aggregate(
+        average=Avg(
+            ExpressionWrapper(
+                F('score') * 100.0 / F('total_questions'),
+                output_field=FloatField(),
+            )
+        )
+    )['average']
+    return render(request, 'accounts/profile.html', {
+        'document_count': Document.objects.filter(user=user).count(),
+        'conversation_count': Conversation.objects.filter(user=user).count(),
+        'quiz_count': attempts.count(),
+        'average_score': average_score,
+    })

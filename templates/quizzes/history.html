@@ -1,19 +1,40 @@
 {% extends 'dashboard/base.html' %}
 {% block title %}Quiz History | LearnMate AI{% endblock %}
 {% block content %}
-<header class="dashboard-header"><div><p class="eyebrow">YOUR PROGRESS</p><h1>Quiz history</h1><p class="muted">Scores below come from your saved quiz attempts.</p></div></header>
+<header class="dashboard-header">
+    <div>
+        <p class="eyebrow">YOUR PROGRESS</p>
+        <h1>Quiz history</h1>
+        <p class="muted">Scores below come from your saved quiz attempts.</p>
+    </div>
+    <a class="primary-button" href="{% url 'quizzes:generate' %}">
+        <i class="bi bi-lightning-charge-fill"></i> Generate quiz
+    </a>
+</header>
+
 <section class="panel">
+    <div class="panel-heading">
+        <h2><i class="bi bi-award text-primary"></i> Past attempts</h2>
+        <span class="badge-pill badge-primary">{{ attempts|length }} attempt{{ attempts|length|pluralize }}</span>
+    </div>
     {% for attempt in attempts %}
         <div class="activity-row">
-            <span>
+            <div>
                 {% if attempt.quiz %}
                     <a href="{% url 'quizzes:attempt_result' attempt.pk %}">{{ attempt.title }}</a>
                 {% else %}
-                    {{ attempt.title }}
+                    <strong>{{ attempt.title }}</strong>
                 {% endif %}
-                <small>{{ attempt.completed_at|date:"M j, Y" }}</small>
-            </span>
-            <strong>{{ attempt.score }}/{{ attempt.total_questions }} ({{ attempt.percentage|floatformat:1 }}%)</strong>
+                <small>{{ attempt.completed_at|date:"M j, Y H:i" }}</small>
+            </div>
+            <div class="row-actions">
+                <span class="badge-pill {% if attempt.percentage >= 70 %}badge-accent{% else %}badge-secondary{% endif %}">
+                    {{ attempt.score }}/{{ attempt.total_questions }} ({{ attempt.percentage|floatformat:1 }}%)
+                </span>
+                {% if attempt.quiz %}
+                    <a class="btn-lm-soft" href="{% url 'quizzes:attempt_result' attempt.pk %}">Review</a>
+                {% endif %}
+            </div>
         </div>
     {% empty %}
         <p class="empty-state">No quiz attempts have been recorded.</p>

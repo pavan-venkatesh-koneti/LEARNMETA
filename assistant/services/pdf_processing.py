@@ -1,0 +1,119 @@
+from dataclasses import dataclass
+
+from django.db import transaction
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError, PdfStreamError
+
+from materials.models import DocumentChunk
+
+from .embeddings import DOCUMENT_TASK_TYPE, embed_texts
+from .gemini import GeminiServiceError
+
+
+class DocumentProcessingError(Exception):
+    """A safe PDF extraction, chunking, or indexing error."""
+
+
+@dataclass(frozen=True)
+class RetrievedChunk:
+    document_id: int
+    document_name: str
+    page_number: int
+    text: str
+    score: float
+    chunk_index: int = 0
+    embedding: list[float] | None = None
+
+
+def extract_document_chunks(
+    document,
+    words_per_chunk: int = 220,
+    overlap_words: int = 40,
+) -> list[RetrievedChunk]:
+    if words_per_chunk <= 0 or overlap_words < 0 or overlap_words >= words_per_chunk:
+        raise ValueError('Chunk overlap must be non-negative and smaller than chunk size.')
+
+    try:
+        with document.file.open('rb') as pdf_file:
+            reader = PdfReader(pdf_file)
+            if reader.is_encrypted:
+                raise DocumentProcessingError(
+                    f'{document.title} is password-protected and cannot be read.'
+                )
+            chunks = []
+            step = words_per_chunk - overlap_words
+            for page_number, page in enumerate(reader.pages, start=1):
+                words = (page.extract_text() or '').split()
+                chunk_index = 0
+                for start in range(0, len(words), step):
+                    section = words[start:start + words_per_chunk]
+                    if section:
+                        chunks.append(RetrievedChunk(
+                            document_id=document.pk,
+                            document_name=document.title,
+                            page_number=page_number,
+                            text=' '.join(section),
+                            score=0.0,
+                            chunk_index=chunk_index,
+                        ))
+                        chunk_index += 1
+                    if start + words_per_chunk >= len(words):
+                        break
+    except DocumentProcessingError:
+        raise
+    except (PdfReadError, PdfStreamError, OSError, ValueError):
+        raise DocumentProcessingError(
+            f'{document.title} could not be read. Upload a valid, unencrypted PDF.'
+        ) from None
+
+    if not chunks:
+        raise DocumentProcessingError(
+            f'{document.title} contains no selectable text. Scanned PDFs require OCR.'
+        )
+    return chunks
+
+
+def index_document(document) -> list[RetrievedChunk]:
+    if not document.pk:
+        raise ValueError('Save a document before indexing its PDF content.')
+
+    chunks = extract_document_chunks(document)
+    try:
+        embeddings = embed_texts(
+            [chunk.text for chunk in chunks],
+            task_type=DOCUMENT_TASK_TYPE,
+        )
+    except GeminiServiceError as exc:
+        raise DocumentProcessingError(
+            f'{document.title} was extracted but could not be indexed: {exc}'
+        ) from exc
+
+    if len(embeddings) != len(chunks):
+        raise DocumentProcessingError(
+            f'{document.title} could not be indexed because Gemini returned incomplete embeddings.'
+        )
+
+    with transaction.atomic():
+        DocumentChunk.objects.filter(document=document).delete()
+        DocumentChunk.objects.bulk_create([
+            DocumentChunk(
+                document=document,
+                page_number=chunk.page_number,
+                chunk_index=chunk.chunk_index,
+                text=chunk.text,
+                embedding=embedding,
+            )
+            for chunk, embedding in zip(chunks, embeddings)
+        ])
+    return [
+        RetrievedChunk(
+            document_id=chunk.document_id,
+            document_name=chunk.document_name,
+            page_number=chunk.page_number,
+            text=chunk.text,
+            score=chunk.score,
+            chunk_index=chunk.chunk_index,
+            embedding=embedding,
+        )
+        for chunk, embedding in zip(chunks, embeddings)
+    ]

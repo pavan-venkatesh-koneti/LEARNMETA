@@ -2,11 +2,49 @@
 {% block title %}Profile | LearnMate AI{% endblock %}
 {% block content %}
 <header class="dashboard-header">
-    <div><p class="eyebrow">ACCOUNT</p><h1>Your profile</h1></div>
+    <div>
+        <p class="eyebrow">ACCOUNT</p>
+        <h1>Your profile</h1>
+        <p class="muted">Account information and personal learning summary.</p>
+    </div>
+    <a class="secondary-button" href="{% url 'accounts:dashboard' %}">
+        <i class="bi bi-arrow-left"></i> Back to Dashboard
+    </a>
 </header>
-<section class="panel profile-details">
+
+<section class="panel profile-header-card fade-in-up">
+    <div class="profile-avatar-lg">{{ user.username|slice:":1" }}</div>
+    <div>
+        <h2 class="mb-1" style="font-size: 1.35rem;">{{ user.username }}</h2>
+        <p class="muted mb-1">{{ user.email|default:"No email provided" }}</p>
+        <span class="badge-pill badge-accent"><i class="bi bi-patch-check-fill"></i> Active Student</span>
+    </div>
+</section>
+
+<section class="stat-grid fade-in-up" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+    <article class="stat-card">
+        <div class="stat-card-top"><span>Uploaded PDFs</span><span class="stat-icon terracotta"><i class="bi bi-file-earmark-pdf"></i></span></div>
+        <strong>{{ document_count }}</strong>
+    </article>
+    <article class="stat-card">
+        <div class="stat-card-top"><span>AI Conversations</span><span class="stat-icon lavender"><i class="bi bi-chat-dots"></i></span></div>
+        <strong>{{ conversation_count }}</strong>
+    </article>
+    <article class="stat-card">
+        <div class="stat-card-top"><span>Quizzes Taken</span><span class="stat-icon olive"><i class="bi bi-check2-square"></i></span></div>
+        <strong>{{ quiz_count }}</strong>
+    </article>
+    <article class="stat-card">
+        <div class="stat-card-top"><span>Average Score</span><span class="stat-icon neutral"><i class="bi bi-award"></i></span></div>
+        <strong>{% if average_score != None %}{{ average_score|floatformat:1 }}%{% else %}—{% endif %}</strong>
+    </article>
+</section>
+
+<section class="panel profile-details fade-in-up">
+    <h2 style="font-size: 1.1rem; margin-bottom: 10px;">Account details</h2>
     <p><strong>Username</strong><span>{{ user.username }}</span></p>
     <p><strong>Email</strong><span>{{ user.email|default:"Not provided" }}</span></p>
     <p><strong>Member since</strong><span>{{ user.date_joined|date:"F j, Y" }}</span></p>
+    <p><strong>Last login</strong><span>{{ user.last_login|date:"M j, Y H:i"|default:"Current session" }}</span></p>
 </section>
 {% endblock %}

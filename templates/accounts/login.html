@@ -1,12 +1,13 @@
 {% extends 'accounts/auth_base.html' %}
 {% block title %}Login | LearnMate AI{% endblock %}
 {% block content %}
+    <span class="eyebrow">STUDENT SIGN IN</span>
     <h2>Welcome back</h2>
-    <p class="auth-subtitle">Sign in to continue learning.</p>
+    <p class="auth-subtitle">Sign in to continue your study workflow.</p>
 
     {% if messages %}
         {% for message in messages %}
-            <div class="form-success">{{ message }}</div>
+            <div class="form-success"><i class="bi bi-check-circle-fill"></i><span>{{ message }}</span></div>
         {% endfor %}
     {% endif %}
 
@@ -18,15 +19,19 @@
         <div class="form-group">
             <label for="{{ form.username.id_for_label }}">Username</label>
             {{ form.username }}
+            {% for error in form.username.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
         </div>
         <div class="form-group">
             <label for="{{ form.password.id_for_label }}">Password</label>
             {{ form.password }}
+            {% for error in form.password.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
         </div>
         {% if next %}
             <input type="hidden" name="next" value="{{ next }}">
         {% endif %}
-        <button class="auth-submit" type="submit">Sign In</button>
+        <button class="primary-button auth-submit" type="submit">
+            <i class="bi bi-box-arrow-in-right"></i> Sign In
+        </button>
     </form>
 
     <p class="auth-switch">New to LearnMate?

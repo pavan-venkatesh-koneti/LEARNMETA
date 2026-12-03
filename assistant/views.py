@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -6,8 +8,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import ContactForm, QuestionForm
 from .models import ChatMessage, Conversation
-from .rag import DocumentProcessingError, format_context, retrieve_relevant_chunks
-from .services.gemini import GeminiService, GeminiServiceError
+from .services.chat import ChatService
+from .services.gemini import GeminiServiceError
+from .services.pdf_processing import DocumentProcessingError
+from .services.retrieval import NoRelevantContextError
 
 
 def home(request):
@@ -55,35 +59,72 @@ def conversation_detail(request, pk):
         if not question:
             form.add_error('question', 'Enter a question.')
         else:
-            ChatMessage.objects.create(
+            submission_id = form.cleaned_data['submission_id'] or uuid.uuid4()
+            student_message, created = ChatMessage.objects.get_or_create(
                 conversation=conversation,
                 role=ChatMessage.Role.STUDENT,
-                content=question,
+                submission_id=submission_id,
+                defaults={'content': question},
             )
-            try:
-                chunks = retrieve_relevant_chunks(question, request.user)
-                answer = GeminiService().answer_question(
-                    question,
-                    format_context(chunks),
+            if student_message.content != question:
+                form.add_error(
+                    'question',
+                    'This form was already used for a different question. Refresh and try again.',
                 )
+                return render(request, 'assistant/conversation_detail.html', {
+                    'conversation': conversation,
+                    'chat_messages': conversation.messages.all(),
+                    'form': form,
+                })
+            if not created and conversation.messages.filter(
+                role=ChatMessage.Role.ASSISTANT,
+                submission_id=submission_id,
+            ).exists():
+                return redirect('assistant:conversation_detail', pk=conversation.pk)
+
+            answer = None
+            sources = []
+            try:
+                response = ChatService().answer_question(
+                    conversation,
+                    request.user,
+                    question,
+                    exclude_message_id=student_message.pk,
+                )
+            except NoRelevantContextError:
+                answer = (
+                    "I couldn't find a relevant answer in your uploaded PDFs. "
+                    'Try asking about a topic covered in your materials.'
+                )
+                sources = []
             except (DocumentProcessingError, GeminiServiceError) as exc:
                 messages.error(request, str(exc))
             else:
                 sources = [
                     {'document': chunk.document_name, 'page': chunk.page_number}
-                    for chunk in chunks
+                    for chunk in response.chunks
                 ]
                 unique_sources = list({
                     (source['document'], source['page']): source
                     for source in sources
                 }.values())
-                ChatMessage.objects.create(
+                sources = unique_sources
+                answer = response.content
+
+            if answer is not None:
+                ChatMessage.objects.get_or_create(
                     conversation=conversation,
                     role=ChatMessage.Role.ASSISTANT,
-                    content=answer,
-                    sources=unique_sources,
+                    submission_id=submission_id,
+                    defaults={'content': answer, 'sources': sources},
                 )
-            conversation.save(update_fields=['updated_at'])
+            if conversation.title == 'New conversation':
+                conversation.title = (
+                    question[:77].rstrip() + '...' if len(question) > 80 else question
+                )
+                conversation.save(update_fields=['title', 'updated_at'])
+            else:
+                conversation.save(update_fields=['updated_at'])
             return redirect('assistant:conversation_detail', pk=conversation.pk)
 
     return render(request, 'assistant/conversation_detail.html', {
@@ -91,3 +132,12 @@ def conversation_detail(request, pk):
         'chat_messages': conversation.messages.all(),
         'form': form,
     })
+
+
+@login_required
+def delete_conversation(request, pk):
+    if request.method == 'POST':
+        conversation = get_object_or_404(Conversation, pk=pk, user=request.user)
+        conversation.delete()
+        messages.success(request, 'Conversation deleted.')
+    return redirect('assistant:conversation_list')

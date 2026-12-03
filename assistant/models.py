@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.conf import settings
 
 
@@ -32,10 +33,24 @@ class ChatMessage(models.Model):
     role = models.CharField(max_length=10, choices=Role.choices)
     content = models.TextField()
     sources = models.JSONField(default=list, blank=True)
+    submission_id = models.UUIDField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ('created_at',)
+        ordering = ('created_at', 'pk')
+        indexes = [
+            models.Index(
+                fields=('conversation', 'created_at', 'id'),
+                name='chat_msg_history_idx',
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=('conversation', 'submission_id', 'role'),
+                condition=Q(submission_id__isnull=False),
+                name='unique_chat_submission_role',
+            ),
+        ]
 
     def __str__(self):
         return f'{self.get_role_display()} message in {self.conversation}'

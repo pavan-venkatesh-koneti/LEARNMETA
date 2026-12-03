@@ -3,8 +3,13 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
-from assistant.rag import DocumentProcessingError, format_context, retrieve_relevant_chunks
+from assistant.services.pdf_processing import DocumentProcessingError, extract_document_chunks
 from assistant.services.gemini import GeminiService, GeminiServiceError
+from assistant.services.retrieval import (
+    NoRelevantContextError,
+    format_context,
+    retrieve_relevant_chunks,
+)
 
 from .forms import QuizGenerationForm
 from .models import Quiz, QuizAttempt, QuizQuestion
@@ -25,12 +30,16 @@ def generate(request):
         difficulty = form.cleaned_data['difficulty']
         question_count = form.cleaned_data['question_count']
         try:
-            chunks = retrieve_relevant_chunks(
-                topic,
-                request.user,
-                documents=[document],
-                limit=8,
-            )
+            try:
+                chunks = retrieve_relevant_chunks(
+                    topic,
+                    request.user,
+                    documents=[document],
+                    limit=8,
+                )
+            except NoRelevantContextError:
+                # For single-PDF quiz generation, broad topics fall back to the document's chunks.
+                chunks = extract_document_chunks(document)[:8]
             generated_quiz = GeminiService().generate_quiz(
                 topic,
                 difficulty,
@@ -76,15 +85,20 @@ def take(request, pk):
     questions = list(quiz.questions.all())
     if request.method == 'POST':
         answers = {}
+        missing_answer = False
         for question in questions:
             answer = request.POST.get(f'question_{question.pk}')
             if answer not in {'0', '1', '2', '3'}:
-                messages.error(request, 'Select an answer for every question.')
-                return render(request, 'quizzes/take.html', {
-                    'quiz': quiz,
-                    'questions': questions,
-                }, status=400)
-            answers[str(question.pk)] = int(answer)
+                missing_answer = True
+            else:
+                answers[str(question.pk)] = int(answer)
+        if missing_answer:
+            messages.error(request, 'Select an answer for every question.')
+            return render(request, 'quizzes/take.html', {
+                'quiz': quiz,
+                'questions': questions,
+                'submitted_answers': answers,
+            }, status=400)
         score = sum(
             answers[str(question.pk)] == question.correct_answer
             for question in questions
@@ -118,6 +132,7 @@ def attempt_result(request, pk):
             results.append({
                 'question': question,
                 'selected': selected,
+                'is_correct': selected == question.correct_answer,
                 'selected_text': (
                     question.options[selected]
                     if selected is not None and selected < len(question.options)
